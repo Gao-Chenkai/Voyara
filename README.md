@@ -1,4 +1,17 @@
-# Voyara
+<p align="center">
+  <img
+    width="256"
+    height="256"
+    alt="Voyara App Icon"
+    src="https://github.com/user-attachments/assets/103620d8-e8c6-4544-b032-578db336d681"
+  />
+</p>
+
+<h1 align="center">
+  <strong>✈️ Voyara</strong>
+</h1>
+
+<img width="1920" height="1080" alt="图片 001" src="https://github.com/user-attachments/assets/0bec6ca6-0d43-42b1-aa7c-c9dab83954ee" />
 
 Voyara 是一款面向 iPhone 和 iPad 的旅行行程规划应用。它把目的地、逐日活动、地图路线和预算汇总放在同一个本地优先的工作区中，并提供可选的 OpenAI 兼容 BYOK（Bring Your Own Key）规划能力。
 
