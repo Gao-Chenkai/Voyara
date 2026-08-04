@@ -90,4 +90,4 @@ VoyaraUITests/           # 启动、创建旅程和设置界面测试
 
 ## License
 
-未提供许可证；默认保留所有权利。
+Apache-2.0 license
