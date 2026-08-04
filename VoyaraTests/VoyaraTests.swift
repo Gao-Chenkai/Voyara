@@ -67,8 +67,55 @@ struct VoyaraTests {
     }
 
     @Test
+    func hotelTotalsAreCountedOnceAndAllocatedAcrossNights() throws {
+        let trip = makeTrip(days: 3)
+        let hotel = HotelStay(
+            name: "Kyoto Hotel",
+            place: PlaceSnapshot(name: "Kyoto Hotel", coordinate: Coordinate(latitude: 35, longitude: 135)),
+            checkInDate: trip.date(for: 0),
+            checkOutDate: trip.date(for: 2),
+            estimatedCostMinorUnits: 5000
+        )
+        hotel.trip = trip
+        trip.hotels.append(hotel)
+
+        #expect(hotel.nights(using: trip.calendar).count == 2)
+        #expect(trip.totalEstimatedCostMinorUnits() == 5000)
+        #expect(trip.estimatedCost(for: trip.days[0]) == 2500)
+        #expect(trip.estimatedCost(for: trip.days[1]) == 2500)
+        #expect(trip.estimatedCost(for: trip.days[2]) == 0)
+    }
+
+    @Test
+    func mockBudgetEstimateCoversUnpricedCosts() async throws {
+        let itemID = UUID()
+        let hotelID = UUID()
+        let request = BudgetEstimateRequest(
+            destinationName: "Kyoto",
+            currencyCode: "USD",
+            budgetMinorUnits: 100_000,
+            days: [
+                BudgetDaySnapshot(
+                    dayIndex: 0,
+                    dateLabel: "2026-10-01",
+                    activities: [BudgetActivitySnapshot(id: itemID, title: "Museum", category: .culture, estimatedCostMinorUnits: nil)]
+                )
+            ],
+            hotels: [BudgetHotelSnapshot(id: hotelID, name: "Kyoto Hotel", nights: 1, estimatedCostMinorUnits: nil)],
+            notes: ""
+        )
+
+        let draft = try await MockTravelPlanningService().estimateBudget(request: request)
+
+        #expect(draft.activityEstimates.first?.itemID == itemID)
+        #expect(draft.hotelEstimates.first?.hotelID == hotelID)
+        #expect(draft.dailyEstimates.first?.dayIndex == 0)
+        #expect(draft.estimatedAdditionalCostMinorUnits > 0)
+    }
+
+    @Test
     func modelContainerPersistsTripGraphInMemory() throws {
-        let schema = Schema([Trip.self, ItineraryDay.self, ItineraryItem.self])
+        let schema = Schema([Trip.self, ItineraryDay.self, ItineraryItem.self, HotelStay.self])
         let container = try ModelContainer(
             for: schema,
             configurations: ModelConfiguration(isStoredInMemoryOnly: true)
@@ -171,7 +218,7 @@ struct VoyaraTests {
         }
     }
 
-    @Test
+    @Test(.serialized)
     func openAICompatibleClientDecodesStructuredPlanWithoutLeakingCredentials() async throws {
         OpenAIStubURLProtocol.responseData = Data("""
         {"choices":[{"message":{"role":"assistant","content":"{\\"summary\\":\\"A compact plan\\",\\"suggestions\\":[{\\"day_index\\":0,\\"title\\":\\"Museum\\",\\"search_query\\":\\"Kyoto museum\\",\\"scheduled_minute\\":600,\\"duration_minutes\\":90,\\"category\\":\\"culture\\",\\"estimated_cost_minor_units\\":1200,\\"transport_mode\\":\\"walking\\",\\"notes\\":\\"\\"}]}"}}]}
@@ -214,6 +261,48 @@ struct VoyaraTests {
         #expect(existingItems.first?["place_name"] as? String == "Kyoto Museum")
     }
 
+    @Test(.serialized)
+    func openAICompatibleClientDecodesBudgetEstimateAndUsesSnakeCase() async throws {
+        let itemID = UUID()
+        let hotelID = UUID()
+        let content = """
+        {"summary":"Budget draft","activity_estimates":[{"item_id":"\(itemID.uuidString)","amount_minor_units":2400,"rationale":"Meal allowance"}],"hotel_estimates":[{"hotel_id":"\(hotelID.uuidString)","amount_minor_units":12000,"rationale":"Stay allowance"}],"daily_estimates":[{"day_index":0,"category":"transport","title":"Local transit","amount_minor_units":1500,"rationale":"Transit allowance"}]}
+        """
+        OpenAIBudgetStubURLProtocol.responseData = try JSONSerialization.data(withJSONObject: [
+            "choices": [[
+                "message": ["role": "assistant", "content": content]
+            ]]
+        ])
+        OpenAIBudgetStubURLProtocol.lastRequestBody = nil
+
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [OpenAIBudgetStubURLProtocol.self]
+        let service = OpenAICompatibleTravelPlanningService(
+            settings: BYOKProviderSettings(baseURL: "https://api.example.com/v1", model: "example-model"),
+            apiKey: UUID().uuidString,
+            session: URLSession(configuration: configuration)
+        )
+        let request = BudgetEstimateRequest(
+            destinationName: "Kyoto",
+            currencyCode: "USD",
+            budgetMinorUnits: nil,
+            days: [BudgetDaySnapshot(dayIndex: 0, dateLabel: "2026-10-01", activities: [])],
+            hotels: [],
+            notes: ""
+        )
+
+        let draft = try await service.estimateBudget(request: request)
+
+        #expect(draft.summary == "Budget draft")
+        #expect(draft.activityEstimates.first?.itemID == itemID)
+        #expect(draft.hotelEstimates.first?.hotelID == hotelID)
+        let body = try #require(OpenAIBudgetStubURLProtocol.lastRequestBody.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] })
+        let messages = try #require(body["messages"] as? [[String: Any]])
+        let budgetContext = try #require((messages.last?["content"] as? String)?.data(using: .utf8).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] })
+        #expect(budgetContext["currency_code"] as? String == "USD")
+        #expect(budgetContext["budget_minor_units"] == nil || budgetContext["budget_minor_units"] is NSNull)
+    }
+
     private func makeTrip(days: Int) -> Trip {
         let destination = PlaceSnapshot(
             name: "Test city",
@@ -243,6 +332,44 @@ private final class OpenAIStubURLProtocol: URLProtocol {
 
     override func startLoading() {
         Self.lastRequest = request
+        Self.lastRequestBody = request.httpBody ?? readBodyStream(request.httpBodyStream)
+        let response = HTTPURLResponse(
+            url: request.url!,
+            statusCode: 200,
+            httpVersion: nil,
+            headerFields: ["Content-Type": "application/json"]
+        )!
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Self.responseData)
+        client?.urlProtocolDidFinishLoading(self)
+    }
+
+    override func stopLoading() {}
+
+    private func readBodyStream(_ stream: InputStream?) -> Data? {
+        guard let stream else { return nil }
+        stream.open()
+        defer { stream.close() }
+        let buffer = UnsafeMutablePointer<UInt8>.allocate(capacity: 4096)
+        defer { buffer.deallocate() }
+        var data = Data()
+        while stream.hasBytesAvailable {
+            let count = stream.read(buffer, maxLength: 4096)
+            guard count > 0 else { break }
+            data.append(buffer, count: count)
+        }
+        return data
+    }
+}
+
+private final class OpenAIBudgetStubURLProtocol: URLProtocol {
+    static var responseData = Data()
+    static var lastRequestBody: Data?
+
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+    override func startLoading() {
         Self.lastRequestBody = request.httpBody ?? readBodyStream(request.httpBodyStream)
         let response = HTTPURLResponse(
             url: request.url!,

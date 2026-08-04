@@ -14,6 +14,7 @@ protocol RouteCalculating: Sendable {
 protocol TravelPlanningService: Sendable {
     func generatePlan(request: TravelPlanningRequest) async throws -> ItineraryDraft
     func optimizeDay(request: DayOptimizationRequest) async throws -> DayOptimizationDraft
+    func estimateBudget(request: BudgetEstimateRequest) async throws -> BudgetEstimateDraft
 }
 
 struct SearchRegion: Codable, Hashable, Sendable {
@@ -208,6 +209,73 @@ struct DayOptimizationDraft: Codable, Hashable, Identifiable, Sendable {
     var changes: [DraftChange]
 }
 
+struct BudgetActivitySnapshot: Codable, Hashable, Identifiable, Sendable {
+    var id: UUID
+    var title: String
+    var category: ActivityCategory
+    var estimatedCostMinorUnits: Int64?
+}
+
+struct BudgetDaySnapshot: Codable, Hashable, Identifiable, Sendable {
+    var id: Int { dayIndex }
+    var dayIndex: Int
+    var dateLabel: String
+    var activities: [BudgetActivitySnapshot]
+}
+
+struct BudgetHotelSnapshot: Codable, Hashable, Identifiable, Sendable {
+    var id: UUID
+    var name: String
+    var nights: Int
+    var estimatedCostMinorUnits: Int64?
+}
+
+struct BudgetEstimateRequest: Codable, Hashable, Sendable {
+    var destinationName: String
+    var currencyCode: String
+    var budgetMinorUnits: Int64?
+    var days: [BudgetDaySnapshot]
+    var hotels: [BudgetHotelSnapshot]
+    var notes: String
+}
+
+struct ActivityBudgetEstimate: Hashable, Identifiable, Sendable {
+    var id: UUID
+    var itemID: UUID
+    var amountMinorUnits: Int64
+    var rationale: String
+}
+
+struct HotelBudgetEstimate: Hashable, Identifiable, Sendable {
+    var id: UUID
+    var hotelID: UUID
+    var amountMinorUnits: Int64
+    var rationale: String
+}
+
+struct DailyBudgetEstimate: Hashable, Identifiable, Sendable {
+    var id: UUID
+    var dayIndex: Int
+    var category: BudgetCategory
+    var title: String
+    var amountMinorUnits: Int64
+    var rationale: String
+}
+
+struct BudgetEstimateDraft: Hashable, Identifiable, Sendable {
+    var id: UUID
+    var summary: String
+    var activityEstimates: [ActivityBudgetEstimate]
+    var hotelEstimates: [HotelBudgetEstimate]
+    var dailyEstimates: [DailyBudgetEstimate]
+
+    var estimatedAdditionalCostMinorUnits: Int64 {
+        activityEstimates.reduce(0) { $0 + $1.amountMinorUnits }
+            + hotelEstimates.reduce(0) { $0 + $1.amountMinorUnits }
+            + dailyEstimates.reduce(0) { $0 + $1.amountMinorUnits }
+    }
+}
+
 struct MockTravelPlanningService: TravelPlanningService {
     func generatePlan(request: TravelPlanningRequest) async throws -> ItineraryDraft {
         try await Task.sleep(nanoseconds: 180_000_000)
@@ -278,6 +346,51 @@ struct MockTravelPlanningService: TravelPlanningService {
             id: UUID(),
             summary: String(localized: "One small change keeps this day comfortable and flexible."),
             changes: [change]
+        )
+    }
+
+    func estimateBudget(request: BudgetEstimateRequest) async throws -> BudgetEstimateDraft {
+        try await Task.sleep(nanoseconds: 180_000_000)
+        try Task.checkCancellation()
+
+        let activityEstimates = request.days
+            .flatMap(\.activities)
+            .filter { $0.estimatedCostMinorUnits == nil }
+            .map { activity in
+                ActivityBudgetEstimate(
+                    id: UUID(),
+                    itemID: activity.id,
+                    amountMinorUnits: activity.category == .food ? 2400 : 1800,
+                    rationale: String(localized: "A realistic allowance for this activity.")
+                )
+            }
+        let hotelEstimates = request.hotels
+            .filter { $0.estimatedCostMinorUnits == nil && $0.nights > 0 }
+            .map { hotel in
+                HotelBudgetEstimate(
+                    id: UUID(),
+                    hotelID: hotel.id,
+                    amountMinorUnits: Int64(hotel.nights) * 12_000,
+                    rationale: String(localized: "A mid-range nightly estimate for this stay.")
+                )
+            }
+        let dailyEstimates = request.days.map { day in
+            DailyBudgetEstimate(
+                id: UUID(),
+                dayIndex: day.dayIndex,
+                category: .transport,
+                title: String(localized: "Local transport and small extras"),
+                amountMinorUnits: 1_500,
+                rationale: String(localized: "A flexible daily allowance outside the saved activities.")
+            )
+        }
+
+        return BudgetEstimateDraft(
+            id: UUID(),
+            summary: String(localized: "A conservative estimate for unpriced activities, stays and everyday travel."),
+            activityEstimates: activityEstimates,
+            hotelEstimates: hotelEstimates,
+            dailyEstimates: dailyEstimates
         )
     }
 

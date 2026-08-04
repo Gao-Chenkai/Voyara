@@ -69,6 +69,33 @@ enum ActivityCategory: String, CaseIterable, Codable, Identifiable, Sendable {
     }
 }
 
+enum BudgetCategory: String, CaseIterable, Codable, Identifiable, Sendable {
+    case food
+    case transport
+    case tickets
+    case other
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .food: return String(localized: "Food")
+        case .transport: return String(localized: "Transport")
+        case .tickets: return String(localized: "Tickets")
+        case .other: return String(localized: "Other")
+        }
+    }
+
+    var symbolName: String {
+        switch self {
+        case .food: return "fork.knife"
+        case .transport: return "car.fill"
+        case .tickets: return "ticket.fill"
+        case .other: return "ellipsis.circle.fill"
+        }
+    }
+}
+
 struct Coordinate: Codable, Hashable, Sendable {
     var latitude: Double
     var longitude: Double
@@ -132,6 +159,9 @@ final class Trip: Identifiable {
     @Relationship(deleteRule: .cascade, inverse: \ItineraryDay.trip)
     var days: [ItineraryDay] = []
 
+    @Relationship(deleteRule: .cascade, inverse: \HotelStay.trip)
+    var hotels: [HotelStay] = []
+
     init(
         title: String,
         destination: PlaceSnapshot,
@@ -157,6 +187,7 @@ final class Trip: Identifiable {
         self.createdAt = Date()
         self.updatedAt = Date()
         self.days = []
+        self.hotels = []
 
         for dayIndex in 0..<Self.dayCount(startDate: startDate, endDate: endDate, timeZoneIdentifier: timeZoneIdentifier) {
             let day = ItineraryDay(dayIndex: dayIndex)
@@ -179,6 +210,10 @@ final class Trip: Identifiable {
         days.sorted { $0.dayIndex < $1.dayIndex }
     }
 
+    var sortedHotels: [HotelStay] {
+        hotels.sorted { $0.checkInDate < $1.checkInDate }
+    }
+
     var dayCount: Int {
         Self.dayCount(startDate: startDate, endDate: endDate, timeZoneIdentifier: timeZoneIdentifier)
     }
@@ -188,11 +223,16 @@ final class Trip: Identifiable {
     }
 
     func totalEstimatedCostMinorUnits() -> Int64 {
-        days.flatMap(\.items).reduce(0) { $0 + ($1.estimatedCostMinorUnits ?? 0) }
+        let activityCost = days.flatMap(\.items).reduce(0) { $0 + ($1.estimatedCostMinorUnits ?? 0) }
+        let hotelCost = hotels.reduce(0) { $0 + ($1.estimatedCostMinorUnits ?? 0) }
+        let aiAdditionalCost = days.reduce(0) { $0 + ($1.aiEstimatedAdditionalCostMinorUnits ?? 0) }
+        return activityCost + hotelCost + aiAdditionalCost
     }
 
     func estimatedCost(for day: ItineraryDay) -> Int64 {
-        day.items.reduce(0) { $0 + ($1.estimatedCostMinorUnits ?? 0) }
+        let activityCost = day.items.reduce(0) { $0 + ($1.estimatedCostMinorUnits ?? 0) }
+        let hotelCost = hotels.reduce(0) { $0 + $1.allocatedCost(for: date(for: day.dayIndex), using: calendar) }
+        return activityCost + hotelCost + (day.aiEstimatedAdditionalCostMinorUnits ?? 0)
     }
 
     func synchronizeDays() -> [ItineraryDay] {
@@ -227,6 +267,8 @@ final class ItineraryDay: Identifiable {
     var id: UUID
     var dayIndex: Int
     var notes: String
+    var aiEstimatedAdditionalCostMinorUnits: Int64?
+    var aiBudgetNotes: String?
     var trip: Trip?
 
     @Relationship(deleteRule: .cascade, inverse: \ItineraryItem.day)
@@ -236,6 +278,8 @@ final class ItineraryDay: Identifiable {
         self.id = UUID()
         self.dayIndex = dayIndex
         self.notes = notes
+        self.aiEstimatedAdditionalCostMinorUnits = nil
+        self.aiBudgetNotes = nil
         self.items = []
     }
 
@@ -254,6 +298,83 @@ final class ItineraryDay: Identifiable {
 
     func normalizeSortIndexes() {
         for (index, item) in sortedItems.enumerated() { item.sortIndex = index }
+    }
+}
+
+@Model
+final class HotelStay: Identifiable {
+    var id: UUID
+    var name: String
+    var address: String
+    var latitude: Double
+    var longitude: Double
+    var mapKitIdentifier: String?
+    var checkInDate: Date
+    var checkOutDate: Date
+    var estimatedCostMinorUnits: Int64?
+    var notes: String
+    var colorIndex: Int
+    var trip: Trip?
+
+    init(
+        name: String,
+        place: PlaceSnapshot,
+        checkInDate: Date,
+        checkOutDate: Date,
+        estimatedCostMinorUnits: Int64? = nil,
+        notes: String = "",
+        colorIndex: Int = 0
+    ) {
+        self.id = UUID()
+        self.name = name
+        self.address = place.address
+        self.latitude = place.coordinate.latitude
+        self.longitude = place.coordinate.longitude
+        self.mapKitIdentifier = place.mapKitIdentifier
+        self.checkInDate = checkInDate
+        self.checkOutDate = checkOutDate
+        self.estimatedCostMinorUnits = estimatedCostMinorUnits
+        self.notes = notes
+        self.colorIndex = colorIndex
+    }
+
+    var coordinate: Coordinate { Coordinate(latitude: latitude, longitude: longitude) }
+
+    var nightsCount: Int {
+        nights(using: Calendar.current).count
+    }
+
+    func nights(using calendar: Calendar) -> [Date] {
+        let start = calendar.startOfDay(for: checkInDate)
+        let end = calendar.startOfDay(for: checkOutDate)
+        guard end > start else { return [] }
+
+        var dates: [Date] = []
+        var current = start
+        while current < end {
+            dates.append(current)
+            guard let next = calendar.date(byAdding: .day, value: 1, to: current) else { break }
+            current = next
+        }
+        return dates
+    }
+
+    func allocatedCost(for night: Date, using calendar: Calendar) -> Int64 {
+        guard let total = estimatedCostMinorUnits else { return 0 }
+        let stayNights = nights(using: calendar)
+        guard let index = stayNights.firstIndex(of: calendar.startOfDay(for: night)), !stayNights.isEmpty else { return 0 }
+        let base = total / Int64(stayNights.count)
+        let remainder = total % Int64(stayNights.count)
+        return base + (Int64(index) < remainder ? 1 : 0)
+    }
+
+    func placeSnapshot() -> PlaceSnapshot {
+        PlaceSnapshot(
+            name: name,
+            address: address,
+            coordinate: coordinate,
+            mapKitIdentifier: mapKitIdentifier
+        )
     }
 }
 
@@ -339,6 +460,39 @@ enum TripValidationError: LocalizedError, Equatable {
         case .endBeforeStart: return String(localized: "The end date must be on or after the start date.")
         case .invalidBudget: return String(localized: "Budget must be a positive amount.")
         }
+    }
+}
+
+enum HotelValidationError: LocalizedError, Equatable {
+    case emptyName
+    case missingPlace
+    case checkoutBeforeCheckin
+    case invalidCost
+
+    var errorDescription: String? {
+        switch self {
+        case .emptyName: return String(localized: "Please enter a hotel name.")
+        case .missingPlace: return String(localized: "Choose a hotel from the search results.")
+        case .checkoutBeforeCheckin: return String(localized: "Check-out must be after check-in.")
+        case .invalidCost: return String(localized: "Hotel cost must be zero or greater.")
+        }
+    }
+}
+
+struct HotelDraftInput: Sendable {
+    var name: String
+    var place: PlaceSnapshot?
+    var checkInDate: Date
+    var checkOutDate: Date
+    var estimatedCostMinorUnits: Int64?
+    var notes: String
+
+    func validated() throws -> HotelDraftInput {
+        guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw HotelValidationError.emptyName }
+        guard place != nil else { throw HotelValidationError.missingPlace }
+        guard checkOutDate > checkInDate else { throw HotelValidationError.checkoutBeforeCheckin }
+        if let estimatedCostMinorUnits, estimatedCostMinorUnits < 0 { throw HotelValidationError.invalidCost }
+        return self
     }
 }
 

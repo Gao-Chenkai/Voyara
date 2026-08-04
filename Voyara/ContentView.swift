@@ -3,6 +3,13 @@ import MapKit
 import SwiftData
 import SwiftUI
 
+private extension Int64 {
+    func formattedCurrency(code: String) -> String {
+        let amount = (Decimal(string: String(self)) ?? 0) / Decimal(100)
+        return amount.formatted(.currency(code: code))
+    }
+}
+
 extension View {
     @ViewBuilder
     func voyaraGlass(cornerRadius: CGFloat = 22, tint: Color? = nil, interactive: Bool = false) -> some View {
@@ -573,6 +580,7 @@ private struct TripDetailView: View {
     @State private var selectedDayIndex = 0
     @State private var selectedItemID: UUID?
     @State private var showingAddActivity = false
+    @State private var showingAddHotel = false
     @State private var showingAI = false
     @State private var showingEditTrip = false
     @State private var editingItem: ItineraryItem?
@@ -585,6 +593,7 @@ private struct TripDetailView: View {
     var body: some View {
         VStack(spacing: 0) {
             tripHeader
+            hotelTimeline
             dayPicker
             Picker(String(localized: "View"), selection: $mode) {
                 ForEach(WorkspaceMode.allCases) { mode in
@@ -623,6 +632,11 @@ private struct TripDetailView: View {
                         Label(String(localized: "Add place"), systemImage: "mappin.and.ellipse")
                     }
                     Button {
+                        showingAddHotel = true
+                    } label: {
+                        Label(String(localized: "Add hotel"), systemImage: "bed.double.fill")
+                    }
+                    Button {
                         showingAI = true
                     } label: {
                         Label(
@@ -652,6 +666,9 @@ private struct TripDetailView: View {
         }
         .sheet(isPresented: $showingAddActivity) {
             if let selectedDay { AddActivityView(day: selectedDay, trip: trip) }
+        }
+        .sheet(isPresented: $showingAddHotel) {
+            AddHotelView(trip: trip)
         }
         .sheet(isPresented: $showingAI) {
             if let selectedDay { AIDraftSheet(trip: trip, day: selectedDay, generateFullPlan: trip.days.allSatisfy { $0.items.isEmpty }) }
@@ -699,33 +716,196 @@ private struct TripDetailView: View {
     }
 
     private var dayPicker: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 10) {
-                ForEach(trip.sortedDays) { day in
-                    Button {
-                        withAnimation(.snappy(duration: 0.25)) {
-                            selectedDayIndex = day.dayIndex
-                            selectedItemID = nil
+        GeometryReader { proxy in
+            let metrics = DayTimelineMetrics(containerWidth: proxy.size.width, dayCount: trip.sortedDays.count)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: metrics.spacing) {
+                    ForEach(trip.sortedDays) { day in
+                        Button {
+                            withAnimation(.snappy(duration: 0.25)) {
+                                selectedDayIndex = day.dayIndex
+                                selectedItemID = nil
+                            }
+                        } label: {
+                            VStack(spacing: 3) {
+                                Text("D\(day.dayIndex + 1)")
+                                    .font(.caption.weight(.bold))
+                                Text(trip.date(for: day.dayIndex), format: .dateTime.month(.abbreviated).day())
+                                    .font(.subheadline.weight(.semibold))
+                            }
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .foregroundStyle(day.dayIndex == selectedDayIndex ? .white : .primary)
+                            .background(day.dayIndex == selectedDayIndex ? Color.indigo : .clear, in: RoundedRectangle(cornerRadius: 16))
                         }
-                    } label: {
-                        VStack(spacing: 3) {
-                            Text("D\(day.dayIndex + 1)")
-                                .font(.caption.weight(.bold))
-                            Text(trip.date(for: day.dayIndex), format: .dateTime.month(.abbreviated).day())
-                                .font(.subheadline.weight(.semibold))
-                        }
-                        .frame(minWidth: 68)
-                        .padding(.vertical, 8)
-                        .foregroundStyle(day.dayIndex == selectedDayIndex ? .white : .primary)
-                        .background(day.dayIndex == selectedDayIndex ? Color.indigo : .clear, in: RoundedRectangle(cornerRadius: 16))
+                        .frame(width: metrics.columnWidth, height: 60)
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("dayChip-\(day.dayIndex)")
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("dayChip-\(day.dayIndex)")
                 }
+                .frame(width: metrics.contentWidth, alignment: .leading)
             }
-            .padding(.horizontal)
         }
+        .frame(height: 60)
+        .padding(.horizontal)
         .padding(.vertical, 4)
+    }
+
+    private var hotelTimeline: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            HStack {
+                Label(String(localized: "Hotels"), systemImage: "bed.double.fill")
+                    .font(.headline)
+                Spacer()
+                Button {
+                    showingAddHotel = true
+                } label: {
+                    Image(systemName: "plus.circle.fill")
+                        .font(.title3)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(String(localized: "Add hotel"))
+            }
+
+            if trip.sortedHotels.isEmpty {
+                Button {
+                    showingAddHotel = true
+                } label: {
+                    Label(String(localized: "Add a hotel to anchor your stay"), systemImage: "plus")
+                        .font(.subheadline.weight(.semibold))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .buttonStyle(.plain)
+                .padding(.horizontal, 15)
+                .padding(.vertical, 13)
+                .voyaraGlass(cornerRadius: 18, tint: .indigo.opacity(0.09), interactive: true)
+            } else {
+                GeometryReader { proxy in
+                    let metrics = DayTimelineMetrics(containerWidth: proxy.size.width, dayCount: trip.sortedDays.count)
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        ZStack(alignment: .leading) {
+                            ForEach(trip.sortedHotels) { hotel in
+                                let placement = hotelTimelinePlacement(for: hotel)
+                                let width = metrics.width(for: placement)
+                                HotelTimelineBar(hotel: hotel)
+                                    .frame(width: width, height: 68)
+                                    .position(
+                                        x: metrics.startOffset(for: placement) + width / 2,
+                                        y: 34
+                                    )
+                            }
+                        }
+                        .frame(width: metrics.contentWidth, height: 68, alignment: .leading)
+                    }
+                }
+                .frame(height: 68)
+            }
+        }
+        .padding(.horizontal)
+        .padding(.top, 6)
+        .padding(.bottom, 5)
+    }
+
+    private func hotelTimelinePlacement(for hotel: HotelStay) -> HotelTimelinePlacement {
+        let lastDay = max(0, trip.sortedDays.count - 1)
+        let checkInDay = dayIndex(for: hotel.checkInDate)
+        let checkOutDay = dayIndex(for: hotel.checkOutDate)
+        let sameDay = trip.calendar.isDate(hotel.checkInDate, inSameDayAs: hotel.checkOutDate)
+        let hasPreviousHotelOnCheckInDay = trip.sortedHotels.contains {
+            $0.id != hotel.id && $0.checkOutDate <= hotel.checkInDate
+                && trip.calendar.isDate($0.checkOutDate, inSameDayAs: hotel.checkInDate)
+        }
+        let hasNextHotelOnCheckOutDay = trip.sortedHotels.contains {
+            $0.id != hotel.id && $0.checkInDate >= hotel.checkOutDate
+                && trip.calendar.isDate($0.checkInDate, inSameDayAs: hotel.checkOutDate)
+        }
+
+        return HotelTimelinePlacement(
+            startDay: min(checkInDay, checkOutDay),
+            endDay: max(checkInDay, checkOutDay),
+            startsAtMidpoint: hasPreviousHotelOnCheckInDay,
+            endsAtMidpoint: sameDay ? !hasPreviousHotelOnCheckInDay : hasNextHotelOnCheckOutDay
+        )
+
+        func dayIndex(for date: Date) -> Int {
+            let target = trip.calendar.startOfDay(for: date)
+            if let exactDay = trip.sortedDays.first(where: { trip.calendar.isDate(trip.date(for: $0.dayIndex), inSameDayAs: target) }) {
+                return exactDay.dayIndex
+            }
+            return date < trip.date(for: 0) ? 0 : lastDay
+        }
+    }
+}
+
+private struct HotelTimelinePlacement {
+    let startDay: Int
+    let endDay: Int
+    let startsAtMidpoint: Bool
+    let endsAtMidpoint: Bool
+}
+
+private struct DayTimelineMetrics {
+    let dayCount: Int
+    let columnWidth: CGFloat
+    let spacing: CGFloat = 10
+    private let seamInset: CGFloat = 2
+
+    init(containerWidth: CGFloat, dayCount: Int) {
+        self.dayCount = max(1, dayCount)
+        let availableWidth = max(0, containerWidth - CGFloat(self.dayCount - 1) * spacing)
+        columnWidth = max(68, availableWidth / CGFloat(self.dayCount))
+    }
+
+    var contentWidth: CGFloat {
+        CGFloat(dayCount) * columnWidth + CGFloat(dayCount - 1) * spacing
+    }
+
+    func startOffset(for placement: HotelTimelinePlacement) -> CGFloat {
+        columnStart(for: placement.startDay)
+            + (placement.startsAtMidpoint ? columnWidth / 2 + seamInset : 0)
+    }
+
+    func width(for placement: HotelTimelinePlacement) -> CGFloat {
+        let startDay = min(max(0, placement.startDay), dayCount - 1)
+        let endDay = min(max(startDay, placement.endDay), dayCount - 1)
+        let start = columnStart(for: startDay)
+            + (placement.startsAtMidpoint ? columnWidth / 2 + seamInset : 0)
+        let end = columnStart(for: endDay) + columnWidth
+            - (placement.endsAtMidpoint ? columnWidth / 2 + seamInset : 0)
+        return max(1, end - start)
+    }
+
+    private func columnStart(for dayIndex: Int) -> CGFloat {
+        CGFloat(min(max(0, dayIndex), dayCount - 1)) * (columnWidth + spacing)
+    }
+}
+
+private struct HotelTimelineBar: View {
+    let hotel: HotelStay
+
+    private var tint: Color {
+        [.indigo, .teal, .orange, .pink, .green][hotel.colorIndex % 5]
+    }
+
+    var body: some View {
+        Text(hotel.name)
+            .font(.subheadline.weight(.bold))
+            .lineLimit(1)
+            .minimumScaleFactor(0.72)
+            .allowsTightening(true)
+            .frame(maxWidth: .infinity)
+            .foregroundStyle(.white)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .background(
+                LinearGradient(colors: [tint, tint.opacity(0.72)], startPoint: .leading, endPoint: .trailing),
+                in: RoundedRectangle(cornerRadius: 18)
+            )
+            .overlay {
+                RoundedRectangle(cornerRadius: 18)
+                    .strokeBorder(.white.opacity(0.35), lineWidth: 0.8)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel(hotel.name)
     }
 }
 
@@ -811,7 +991,7 @@ private struct ActivityRow: View {
                     Label(item.category.title, systemImage: item.category.symbolName)
                     Label("\(item.durationMinutes) min", systemImage: "clock")
                     if let cost = item.estimatedCostMinorUnits {
-                        Text(cost.formatted(.currency(code: item.day?.trip?.currencyCode ?? "USD")))
+                        Text(cost.formattedCurrency(code: item.day?.trip?.currencyCode ?? "USD"))
                     }
                 }
                 .font(.caption)
@@ -950,6 +1130,148 @@ private struct AddActivityView: View {
         day.normalizeSortIndexes()
         try? modelContext.save()
         dismiss()
+    }
+
+    private var parsedCost: Int64? {
+        guard let decimal = Decimal(string: cost.replacingOccurrences(of: ",", with: ".")), decimal >= 0 else { return nil }
+        return NSDecimalNumber(decimal: decimal * 100).int64Value
+    }
+}
+
+private struct AddHotelView: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var modelContext
+    @Environment(\.voyaraServices) private var services
+    let trip: Trip
+
+    @State private var query = ""
+    @State private var results: [PlaceSnapshot] = []
+    @State private var isSearching = false
+    @State private var selectedPlace: PlaceSnapshot?
+    @State private var name = ""
+    @State private var checkInDate: Date
+    @State private var checkOutDate: Date
+    @State private var cost = ""
+    @State private var notes = ""
+    @State private var errorMessage: String?
+
+    init(trip: Trip) {
+        self.trip = trip
+        _checkInDate = State(initialValue: trip.startDate)
+        _checkOutDate = State(initialValue: trip.calendar.date(byAdding: .day, value: 1, to: trip.startDate) ?? trip.endDate)
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section(String(localized: "Find a hotel")) {
+                    TextField(String(localized: "Search hotels in this destination"), text: $query)
+                        .accessibilityIdentifier("hotelSearchField")
+                    if isSearching { ProgressView().frame(maxWidth: .infinity) }
+                    ForEach(results) { place in
+                        Button {
+                            selectedPlace = place
+                            name = place.name
+                            results = []
+                        } label: {
+                            HStack {
+                                Image(systemName: "bed.double.fill").foregroundStyle(.indigo)
+                                VStack(alignment: .leading) {
+                                    Text(place.name).foregroundStyle(.primary)
+                                    Text(place.address).font(.caption).foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                            }
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    if let selectedPlace {
+                        Label(selectedPlace.name, systemImage: "checkmark.circle.fill")
+                            .foregroundStyle(.green)
+                    }
+                }
+
+                Section(String(localized: "Stay dates")) {
+                    DatePicker(String(localized: "Check-in"), selection: $checkInDate, displayedComponents: .date)
+                    DatePicker(String(localized: "Check-out"), selection: $checkOutDate, in: checkInDate..., displayedComponents: .date)
+                }
+
+                Section(String(localized: "Details")) {
+                    TextField(String(localized: "Hotel name"), text: $name)
+                    HStack {
+                        TextField(String(localized: "Total stay cost"), text: $cost)
+                            .keyboardType(.decimalPad)
+                        Text(trip.currencyCode).foregroundStyle(.secondary)
+                    }
+                    TextField(String(localized: "Notes"), text: $notes, axis: .vertical)
+                        .lineLimit(2...5)
+                }
+            }
+            .navigationTitle(String(localized: "Add hotel"))
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(String(localized: "Cancel")) { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(String(localized: "Save"), action: add)
+                        .voyaraProminentButtonStyle()
+                        .disabled(selectedPlace == nil)
+                        .accessibilityIdentifier("saveHotelButton")
+                }
+            }
+            .alert(String(localized: "Could not save hotel"), isPresented: .constant(errorMessage != nil), presenting: errorMessage) { _ in
+                Button(String(localized: "OK")) { errorMessage = nil }
+            } message: { message in
+                Text(message)
+            }
+        }
+        .presentationDetents([.large])
+        .task(id: query) {
+            guard query.count >= 2 else { results = []; return }
+            try? await Task.sleep(nanoseconds: 250_000_000)
+            await search()
+        }
+    }
+
+    private func search() async {
+        isSearching = true
+        defer { isSearching = false }
+        do {
+            let region = SearchRegion(center: trip.destinationCoordinate, latitudeDelta: 0.5, longitudeDelta: 0.5)
+            results = try await services.placeSearch.search(query: query, around: region)
+        } catch {
+            results = []
+        }
+    }
+
+    private func add() {
+        do {
+            let input = try HotelDraftInput(
+                name: name.isEmpty ? (selectedPlace?.name ?? "") : name,
+                place: selectedPlace,
+                checkInDate: checkInDate,
+                checkOutDate: checkOutDate,
+                estimatedCostMinorUnits: parsedCost,
+                notes: notes
+            ).validated()
+            guard let place = input.place else { throw HotelValidationError.missingPlace }
+            let hotel = HotelStay(
+                name: input.name,
+                place: place,
+                checkInDate: input.checkInDate,
+                checkOutDate: input.checkOutDate,
+                estimatedCostMinorUnits: input.estimatedCostMinorUnits,
+                notes: input.notes,
+                colorIndex: trip.hotels.count
+            )
+            hotel.trip = trip
+            trip.hotels.append(hotel)
+            modelContext.insert(hotel)
+            try modelContext.save()
+            dismiss()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
     }
 
     private var parsedCost: Int64? {
@@ -1152,6 +1474,7 @@ private enum TripDayCount {
 
 private struct BudgetSummaryView: View {
     @Environment(\.modelContext) private var modelContext
+    @State private var showingBudgetAI = false
     let trip: Trip
     @State private var budget: String
 
@@ -1164,14 +1487,25 @@ private struct BudgetSummaryView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 VStack(alignment: .leading, spacing: 7) {
-                    Text(String(localized: "Estimated spend"))
-                        .font(.headline)
-                    Text(trip.totalEstimatedCostMinorUnits().formatted(.currency(code: trip.currencyCode)))
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(String(localized: "Estimated spend"))
+                            .font(.headline)
+                        Spacer()
+                        Button {
+                            showingBudgetAI = true
+                        } label: {
+                            Label(String(localized: "Estimate with AI"), systemImage: "sparkles")
+                                .font(.caption.weight(.semibold))
+                        }
+                        .buttonStyle(.borderless)
+                        .accessibilityIdentifier("estimateBudgetWithAIButton")
+                    }
+                    Text(trip.totalEstimatedCostMinorUnits().formattedCurrency(code: trip.currencyCode))
                         .font(.system(size: 38, weight: .bold, design: .rounded))
                     if let budgetMinorUnits = trip.budgetMinorUnits {
                         ProgressView(value: min(1, Double(trip.totalEstimatedCostMinorUnits()) / max(1, Double(budgetMinorUnits))))
                             .tint(.indigo)
-                        Text("\(trip.totalEstimatedCostMinorUnits().formatted(.currency(code: trip.currencyCode))) / \(budgetMinorUnits.formatted(.currency(code: trip.currencyCode)))")
+                        Text("\(trip.totalEstimatedCostMinorUnits().formattedCurrency(code: trip.currencyCode)) / \(budgetMinorUnits.formattedCurrency(code: trip.currencyCode))")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     } else {
@@ -1194,10 +1528,19 @@ private struct BudgetSummaryView: View {
                             Text(trip.date(for: day.dayIndex), format: .dateTime.month(.abbreviated).day())
                                 .foregroundStyle(.secondary)
                             Spacer()
-                            Text(trip.estimatedCost(for: day).formatted(.currency(code: trip.currencyCode)))
+                            Text(trip.estimatedCost(for: day).formattedCurrency(code: trip.currencyCode))
                                 .font(.subheadline.monospacedDigit())
                         }
                         .padding(.vertical, 7)
+                        if let aiCost = day.aiEstimatedAdditionalCostMinorUnits {
+                            HStack(spacing: 4) {
+                                Text(String(localized: "Includes AI allowance"))
+                                Text(aiCost.formattedCurrency(code: trip.currencyCode))
+                            }
+                            .font(.caption)
+                            .foregroundStyle(.indigo)
+                            .padding(.leading, 35)
+                        }
                     }
                 }
                 .padding(20)
@@ -1222,11 +1565,229 @@ private struct BudgetSummaryView: View {
             }
             .padding()
         }
+        .sheet(isPresented: $showingBudgetAI) {
+            AIBudgetEstimateSheet(trip: trip)
+        }
     }
 
     private var parsedBudget: Int64? {
         guard let decimal = Decimal(string: budget.replacingOccurrences(of: ",", with: ".")), decimal >= 0 else { return nil }
         return NSDecimalNumber(decimal: decimal * 100).int64Value
+    }
+}
+
+private struct AIBudgetEstimateSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var modelContext
+    @Environment(\.voyaraServices) private var services
+    let trip: Trip
+
+    @State private var draft: BudgetEstimateDraft?
+    @State private var isLoading = true
+    @State private var isApplying = false
+    @State private var errorMessage: String?
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if isLoading {
+                    VStack(spacing: 14) {
+                        ProgressView()
+                        Text(String(localized: "Calculating a budget draft…"))
+                            .foregroundStyle(.secondary)
+                    }
+                } else if let errorMessage {
+                    ContentUnavailableView(String(localized: "AI budget unavailable"), systemImage: "chart.pie", description: Text(errorMessage))
+                } else if let draft {
+                    draftContent(draft)
+                }
+            }
+            .navigationTitle(String(localized: "AI budget estimate"))
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(String(localized: "Cancel")) { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(String(localized: "Apply estimate"), action: apply)
+                        .voyaraProminentButtonStyle()
+                        .disabled(isApplying || draft == nil)
+                        .accessibilityIdentifier("applyAIBudgetButton")
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+        .task { await loadDraft() }
+    }
+
+    @ViewBuilder
+    private func draftContent(_ draft: BudgetEstimateDraft) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 7) {
+                    Label(String(localized: "Review before saving"), systemImage: "checkmark.shield")
+                        .font(.headline)
+                    Text(draft.summary)
+                        .foregroundStyle(.secondary)
+                    HStack(spacing: 4) {
+                        Text(String(localized: "New estimated amount"))
+                        Text(draft.estimatedAdditionalCostMinorUnits.formattedCurrency(code: trip.currencyCode))
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.indigo)
+                    Label(services.aiProviderLabel, systemImage: services.byokManager.isConfigured ? "key.fill" : "sparkles")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.indigo)
+                }
+                .padding(18)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .voyaraGlass(cornerRadius: 24, tint: .indigo.opacity(0.15), interactive: true)
+
+                if !draft.activityEstimates.isEmpty {
+                    Text(String(localized: "Unpriced activities"))
+                        .font(.headline)
+                    ForEach(draft.activityEstimates) { estimate in
+                        estimateRow(
+                            icon: "mappin.circle.fill",
+                            title: itemTitle(for: estimate.itemID),
+                            detail: estimate.rationale,
+                            amount: estimate.amountMinorUnits
+                        )
+                    }
+                }
+
+                if !draft.hotelEstimates.isEmpty {
+                    Text(String(localized: "Unpriced hotels"))
+                        .font(.headline)
+                    ForEach(draft.hotelEstimates) { estimate in
+                        estimateRow(
+                            icon: "bed.double.fill",
+                            title: hotelName(for: estimate.hotelID),
+                            detail: estimate.rationale,
+                            amount: estimate.amountMinorUnits
+                        )
+                    }
+                }
+
+                if !draft.dailyEstimates.isEmpty {
+                    Text(String(localized: "Daily allowances"))
+                        .font(.headline)
+                    ForEach(draft.dailyEstimates) { estimate in
+                        estimateRow(
+                            icon: estimate.category.symbolName,
+                            title: "D\(estimate.dayIndex + 1) · \(estimate.title)",
+                            detail: estimate.rationale,
+                            amount: estimate.amountMinorUnits
+                        )
+                    }
+                }
+            }
+            .padding()
+        }
+    }
+
+    private func estimateRow(icon: String, title: String, detail: String, amount: Int64) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: icon)
+                .foregroundStyle(.indigo)
+                .frame(width: 26)
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(title)
+                        .font(.subheadline.weight(.semibold))
+                    Spacer()
+                    Text(amount.formattedCurrency(code: trip.currencyCode))
+                        .font(.subheadline.weight(.semibold).monospacedDigit())
+                }
+                Text(detail)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .padding(14)
+        .voyaraGlass(cornerRadius: 18, interactive: true)
+    }
+
+    private func loadDraft() async {
+        do {
+            draft = try await services.travelPlanning.estimateBudget(request: budgetRequest)
+            isLoading = false
+        } catch is CancellationError {
+            return
+        } catch {
+            errorMessage = error.localizedDescription
+            isLoading = false
+        }
+    }
+
+    private var budgetRequest: BudgetEstimateRequest {
+        BudgetEstimateRequest(
+            destinationName: trip.destinationName,
+            currencyCode: trip.currencyCode,
+            budgetMinorUnits: trip.budgetMinorUnits,
+            days: trip.sortedDays.map { day in
+                BudgetDaySnapshot(
+                    dayIndex: day.dayIndex,
+                    dateLabel: trip.date(for: day.dayIndex).formatted(.dateTime.year().month().day()),
+                    activities: day.sortedItems.map {
+                        BudgetActivitySnapshot(
+                            id: $0.id,
+                            title: $0.title,
+                            category: $0.category,
+                            estimatedCostMinorUnits: $0.estimatedCostMinorUnits
+                        )
+                    }
+                )
+            },
+            hotels: trip.sortedHotels.map {
+                BudgetHotelSnapshot(
+                    id: $0.id,
+                    name: $0.name,
+                    nights: $0.nights(using: trip.calendar).count,
+                    estimatedCostMinorUnits: $0.estimatedCostMinorUnits
+                )
+            },
+            notes: trip.notes
+        )
+    }
+
+    private func itemTitle(for id: UUID) -> String {
+        trip.days.flatMap(\.items).first(where: { $0.id == id })?.title ?? String(localized: "Activity")
+    }
+
+    private func hotelName(for id: UUID) -> String {
+        trip.hotels.first(where: { $0.id == id })?.name ?? String(localized: "Hotel")
+    }
+
+    private func apply() {
+        guard let draft else { return }
+        isApplying = true
+        for estimate in draft.activityEstimates {
+            if let item = trip.days.flatMap(\.items).first(where: { $0.id == estimate.itemID }), item.estimatedCostMinorUnits == nil {
+                item.estimatedCostMinorUnits = estimate.amountMinorUnits
+            }
+        }
+        for estimate in draft.hotelEstimates {
+            if let hotel = trip.hotels.first(where: { $0.id == estimate.hotelID }), hotel.estimatedCostMinorUnits == nil {
+                hotel.estimatedCostMinorUnits = estimate.amountMinorUnits
+            }
+        }
+        for day in trip.days {
+            let estimates = draft.dailyEstimates.filter { $0.dayIndex == day.dayIndex }
+            day.aiEstimatedAdditionalCostMinorUnits = estimates.reduce(0) { $0 + $1.amountMinorUnits }
+            day.aiBudgetNotes = estimates.map(\.title).joined(separator: " · ")
+            if estimates.isEmpty {
+                day.aiEstimatedAdditionalCostMinorUnits = nil
+                day.aiBudgetNotes = nil
+            }
+        }
+        trip.updatedAt = Date()
+        do {
+            try modelContext.save()
+            dismiss()
+        } catch {
+            errorMessage = error.localizedDescription
+            isApplying = false
+        }
     }
 }
 
@@ -1675,6 +2236,6 @@ private struct AIDraftSheet: View {
 
 #Preview {
     ContentView()
-        .modelContainer(for: [Trip.self, ItineraryDay.self, ItineraryItem.self], inMemory: true)
+        .modelContainer(for: [Trip.self, ItineraryDay.self, ItineraryItem.self, HotelStay.self], inMemory: true)
         .environment(\.voyaraServices, VoyaraServices())
 }
