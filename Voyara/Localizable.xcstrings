@@ -17,8 +17,72 @@
     "A balanced first draft with landmarks, local food and culture." : {
 
     },
+    "A conservative estimate for unpriced activities, stays and everyday travel." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A conservative estimate for unpriced activities, stays and everyday travel."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "对未定价活动、住宿和日常出行的保守估算。"
+          }
+        }
+      }
+    },
+    "A flexible daily allowance outside the saved activities." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A flexible daily allowance outside the saved activities."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已保存活动之外的每日机动费用。"
+          }
+        }
+      }
+    },
+    "A mid-range nightly estimate for this stay." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A mid-range nightly estimate for this stay."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这段住宿的中档每晚估算。"
+          }
+        }
+      }
+    },
     "A nearby coffee pause" : {
 
+    },
+    "A realistic allowance for this activity." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A realistic allowance for this activity."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "为此活动预留的合理费用。"
+          }
+        }
+      }
     },
     "A short reset keeps the afternoon flexible." : {
 
@@ -45,11 +109,43 @@
         }
       }
     },
+    "Add a hotel to anchor your stay" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add a hotel to anchor your stay"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加酒店，标记住宿安排"
+          }
+        }
+      }
+    },
     "Add a place or ask Voyara to draft this trip." : {
 
     },
     "Add a short break after the current afternoon activities." : {
 
+    },
+    "Add hotel" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add hotel"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加酒店"
+          }
+        }
+      }
     },
     "Add place" : {
       "localizations" : {
@@ -83,6 +179,38 @@
         }
       }
     },
+    "AI budget estimate" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI budget estimate"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI 预算估算"
+          }
+        }
+      }
+    },
+    "AI budget unavailable" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI budget unavailable"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI 预算暂不可用"
+          }
+        }
+      }
+    },
     "AI draft unavailable" : {
       "localizations" : {
         "en" : {
@@ -95,6 +223,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "AI 草案暂不可用"
+          }
+        }
+      }
+    },
+    "AI estimate for this activity." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI estimate for this activity."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI 对此活动的估算。"
+          }
+        }
+      }
+    },
+    "AI estimate for this day." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI estimate for this day."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI 对此日的估算。"
+          }
+        }
+      }
+    },
+    "AI estimate for this hotel stay." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI estimate for this hotel stay."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI 对此酒店住宿的估算。"
           }
         }
       }
@@ -159,6 +335,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "API 密钥不会离开此设备，仅会放入发送给你所配置提供商的 Authorization 请求头。"
+          }
+        }
+      }
+    },
+    "Apply estimate" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apply estimate"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "应用估算"
           }
         }
       }
@@ -281,6 +473,22 @@
         }
       }
     },
+    "Calculating a budget draft…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calculating a budget draft…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在计算预算草案…"
+          }
+        }
+      }
+    },
     "Cancel" : {
       "localizations" : {
         "en" : {
@@ -300,8 +508,72 @@
     "Category" : {
 
     },
+    "Check-in" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check-in"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "入住"
+          }
+        }
+      }
+    },
+    "Check-out" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check-out"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "退房"
+          }
+        }
+      }
+    },
+    "Check-out must be after check-in." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check-out must be after check-in."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "退房日期必须晚于入住日期。"
+          }
+        }
+      }
+    },
     "Choose a destination from the search results." : {
 
+    },
+    "Choose a hotel from the search results." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose a hotel from the search results."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请从搜索结果中选择酒店。"
+          }
+        }
+      }
     },
     "Choose a result so Voyara can use its coordinate and local time zone." : {
 
@@ -338,6 +610,22 @@
         }
       }
     },
+    "Could not save hotel" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Could not save hotel"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法保存酒店"
+          }
+        }
+      }
+    },
     "Could not save trip" : {
 
     },
@@ -365,6 +653,22 @@
     },
     "D%lld" : {
 
+    },
+    "Daily allowances" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daily allowances"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每日预留"
+          }
+        }
+      }
     },
     "Dates" : {
       "localizations" : {
@@ -624,6 +928,22 @@
         }
       }
     },
+    "Estimate with AI" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estimate with AI"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI 估算"
+          }
+        }
+      }
+    },
     "Estimated cost" : {
 
     },
@@ -648,6 +968,22 @@
     },
     "Excluded" : {
 
+    },
+    "Find a hotel" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Find a hotel"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查找酒店"
+          }
+        }
+      }
     },
     "Find a place" : {
       "localizations" : {
@@ -728,6 +1064,90 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "历史中心漫步"
+          }
+        }
+      }
+    },
+    "Hotel" : {
+
+    },
+    "Hotel cost must be zero or greater." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hotel cost must be zero or greater."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "酒店费用不能小于零。"
+          }
+        }
+      }
+    },
+    "Hotel name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hotel name"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "酒店名称"
+          }
+        }
+      }
+    },
+    "Hotel stay" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hotel stay"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "酒店住宿"
+          }
+        }
+      }
+    },
+    "Hotels" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hotels"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "酒店"
+          }
+        }
+      }
+    },
+    "Includes AI allowance" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Includes AI allowance"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "含 AI 预留"
           }
         }
       }
@@ -815,6 +1235,9 @@
         }
       }
     },
+    "Local transport and small extras" : {
+
+    },
     "Location is unavailable. You can still route between saved places." : {
       "localizations" : {
         "en" : {
@@ -887,6 +1310,22 @@
     },
     "Nature" : {
 
+    },
+    "New estimated amount" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New estimated amount"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新增估算金额"
+          }
+        }
+      }
     },
     "New trip" : {
       "localizations" : {
@@ -1027,6 +1466,22 @@
     },
     "Plan a calm, flexible itinerary with your places, timing and budget in one view." : {
 
+    },
+    "Please enter a hotel name." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Please enter a hotel name."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请输入酒店名称。"
+          }
+        }
+      }
     },
     "Please enter a trip name." : {
 
@@ -1172,6 +1627,22 @@
         }
       }
     },
+    "Search hotels in this destination" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search hotels in this destination"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "搜索目的地附近的酒店"
+          }
+        }
+      }
+    },
     "Search this destination" : {
 
     },
@@ -1257,6 +1728,22 @@
     },
     "Stay" : {
 
+    },
+    "Stay dates" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stay dates"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "住宿日期"
+          }
+        }
+      }
     },
     "Suggested for day \\($0.dayIndex + 1)." : {
       "extractionState" : "stale",
@@ -1410,6 +1897,22 @@
         }
       }
     },
+    "The provider estimated the unpriced parts of this trip." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The provider estimated the unpriced parts of this trip."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "提供商估算了这次旅行中尚未定价的部分。"
+          }
+        }
+      }
+    },
     "The provider suggested a small adjustment." : {
       "localizations" : {
         "en" : {
@@ -1465,6 +1968,38 @@
     "This removes the itinerary and budget from this device." : {
 
     },
+    "Tickets" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tickets"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "门票"
+          }
+        }
+      }
+    },
+    "Total stay cost" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Total stay cost"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "住宿总价"
+          }
+        }
+      }
+    },
     "Transit" : {
       "localizations" : {
         "en" : {
@@ -1481,6 +2016,22 @@
         }
       }
     },
+    "Transport" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transport"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "交通"
+          }
+        }
+      }
+    },
     "Travel from previous stop" : {
 
     },
@@ -1489,6 +2040,38 @@
     },
     "Trip name" : {
 
+    },
+    "Unpriced activities" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unpriced activities"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未定价活动"
+          }
+        }
+      }
+    },
+    "Unpriced hotels" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unpriced hotels"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未定价酒店"
+          }
+        }
+      }
     },
     "Upcoming" : {
       "localizations" : {

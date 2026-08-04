@@ -25,7 +25,7 @@ struct VoyaraApp: App {
     private let services: VoyaraServices
 
     init() {
-        let schema = Schema([Trip.self, ItineraryDay.self, ItineraryItem.self])
+        let schema = Schema([Trip.self, ItineraryDay.self, ItineraryItem.self, HotelStay.self])
         let processInfo = ProcessInfo.processInfo
         let inMemory = processInfo.arguments.contains("-in-memory") || processInfo.environment["XCTestConfigurationFilePath"] != nil
         do {

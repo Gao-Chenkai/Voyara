@@ -244,6 +244,17 @@ struct OpenAICompatibleTravelPlanningService: TravelPlanningService {
         return try Self.decodeOptimization(content)
     }
 
+    func estimateBudget(request: BudgetEstimateRequest) async throws -> BudgetEstimateDraft {
+        let encoder = JSONEncoder()
+        encoder.keyEncodingStrategy = .convertToSnakeCase
+        let requestData = try encoder.encode(request)
+        let content = try await complete(
+            system: Self.budgetSystemPrompt,
+            user: String(decoding: requestData, as: UTF8.self)
+        )
+        return try Self.decodeBudget(content)
+    }
+
     func testConnection() async throws {
         _ = try await complete(
             system: "You are a connectivity check. Reply with the single word OK.",
@@ -311,6 +322,50 @@ struct OpenAICompatibleTravelPlanningService: TravelPlanningService {
         return DayOptimizationDraft(id: UUID(), summary: payload.summary ?? String(localized: "The provider suggested a small adjustment."), changes: changes)
     }
 
+    private static func decodeBudget(_ content: String) throws -> BudgetEstimateDraft {
+        let payload: OpenAIBudgetPayload = try decodeJSON(content)
+        let activityEstimates = payload.activityEstimates.compactMap { estimate -> ActivityBudgetEstimate? in
+            guard let itemID = UUID(uuidString: estimate.itemId), estimate.amountMinorUnits >= 0 else { return nil }
+            return ActivityBudgetEstimate(
+                id: UUID(),
+                itemID: itemID,
+                amountMinorUnits: min(100_000_000, estimate.amountMinorUnits),
+                rationale: estimate.rationale ?? String(localized: "AI estimate for this activity.")
+            )
+        }
+        let hotelEstimates = payload.hotelEstimates.compactMap { estimate -> HotelBudgetEstimate? in
+            guard let hotelID = UUID(uuidString: estimate.hotelId), estimate.amountMinorUnits >= 0 else { return nil }
+            return HotelBudgetEstimate(
+                id: UUID(),
+                hotelID: hotelID,
+                amountMinorUnits: min(100_000_000, estimate.amountMinorUnits),
+                rationale: estimate.rationale ?? String(localized: "AI estimate for this hotel stay.")
+            )
+        }
+        let dailyEstimates = payload.dailyEstimates.compactMap { estimate -> DailyBudgetEstimate? in
+            let title = estimate.title.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !title.isEmpty, estimate.amountMinorUnits >= 0 else { return nil }
+            return DailyBudgetEstimate(
+                id: UUID(),
+                dayIndex: max(0, estimate.dayIndex),
+                category: BudgetCategory(rawValue: estimate.category ?? "other") ?? .other,
+                title: title,
+                amountMinorUnits: min(100_000_000, estimate.amountMinorUnits),
+                rationale: estimate.rationale ?? String(localized: "AI estimate for this day.")
+            )
+        }
+        guard !activityEstimates.isEmpty || !hotelEstimates.isEmpty || !dailyEstimates.isEmpty else {
+            throw OpenAICompatibleError.invalidStructuredResponse
+        }
+        return BudgetEstimateDraft(
+            id: UUID(),
+            summary: payload.summary ?? String(localized: "The provider estimated the unpriced parts of this trip."),
+            activityEstimates: activityEstimates,
+            hotelEstimates: hotelEstimates,
+            dailyEstimates: dailyEstimates
+        )
+    }
+
     private static func decodeJSON<T: Decodable>(_ content: String) throws -> T {
         let cleaned = content
             .replacingOccurrences(of: "```json", with: "")
@@ -342,6 +397,12 @@ struct OpenAICompatibleTravelPlanningService: TravelPlanningService {
     You are Voyara's travel itinerary optimizer. Return only a JSON object, never Markdown.
     The JSON shape is {"summary": string, "changes": [{"kind": "add"|"update"|"move"|"remove", "target_item_id": string|null, "day_index": integer, "detail": string, "suggestion": object|null}]}.
     A suggestion object uses day_index, title, search_query, scheduled_minute, duration_minutes, category, estimated_cost_minor_units, transport_mode and notes. Suggest only changes that improve pacing. Consider all_trip_items and never add or move an activity to a place already used on another day. Keep target_item_id unchanged for update, move and remove operations. Never invent coordinates or map identifiers.
+    """
+
+    private static let budgetSystemPrompt = """
+    You are Voyara's travel budget engine. Return only a JSON object, never Markdown.
+    The JSON shape is {"summary": string, "activity_estimates": [{"item_id": string, "amount_minor_units": integer, "rationale": string}], "hotel_estimates": [{"hotel_id": string, "amount_minor_units": integer, "rationale": string}], "daily_estimates": [{"day_index": integer, "category": "food"|"transport"|"tickets"|"other", "title": string, "amount_minor_units": integer, "rationale": string}]}.
+    Amounts are integer minor currency units. Estimate only activities and hotels whose current cost is null; never overwrite a user-entered cost. Add realistic daily allowances for food, transport, tickets or other costs not represented by saved activities. Hotel estimates are for the entire stay, not per night. Keep day_index within the supplied days and keep all amounts non-negative.
     """
 }
 
@@ -412,9 +473,51 @@ private struct OpenAIOptimizationPayload: Decodable {
     var changes: [OpenAIChange]
 }
 
+private struct OpenAIBudgetPayload: Decodable {
+    var summary: String?
+    var activityEstimates: [OpenAIActivityBudgetEstimate]
+    var hotelEstimates: [OpenAIHotelBudgetEstimate]
+    var dailyEstimates: [OpenAIDailyBudgetEstimate]
+
+    enum CodingKeys: String, CodingKey {
+        case summary
+        case activityEstimates
+        case hotelEstimates
+        case dailyEstimates
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        summary = try container.decodeIfPresent(String.self, forKey: .summary)
+        activityEstimates = try container.decodeIfPresent([OpenAIActivityBudgetEstimate].self, forKey: .activityEstimates) ?? []
+        hotelEstimates = try container.decodeIfPresent([OpenAIHotelBudgetEstimate].self, forKey: .hotelEstimates) ?? []
+        dailyEstimates = try container.decodeIfPresent([OpenAIDailyBudgetEstimate].self, forKey: .dailyEstimates) ?? []
+    }
+}
+
+private struct OpenAIActivityBudgetEstimate: Decodable {
+    var itemId: String
+    var amountMinorUnits: Int64
+    var rationale: String?
+}
+
+private struct OpenAIHotelBudgetEstimate: Decodable {
+    var hotelId: String
+    var amountMinorUnits: Int64
+    var rationale: String?
+}
+
+private struct OpenAIDailyBudgetEstimate: Decodable {
+    var dayIndex: Int
+    var category: String?
+    var title: String
+    var amountMinorUnits: Int64
+    var rationale: String?
+}
+
 private struct OpenAIChange: Decodable {
     var kind: DraftChangeKind
-    var targetItemID: String?
+    var targetItemId: String?
     var dayIndex: Int
     var detail: String?
     var suggestion: OpenAIActivitySuggestion?
@@ -423,7 +526,7 @@ private struct OpenAIChange: Decodable {
         return DraftChange(
             id: UUID(),
             kind: kind,
-            targetItemID: targetItemID.flatMap(UUID.init(uuidString:)),
+            targetItemID: targetItemId.flatMap(UUID.init(uuidString:)),
             dayIndex: max(0, dayIndex),
             suggestion: suggestion?.toSuggestion(),
             detail: detail ?? String(localized: "Suggested itinerary change.")
