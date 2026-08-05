@@ -79,13 +79,14 @@ xcodebuild \
 
 ```text
 Voyara/
-├── ContentView.swift    # SwiftUI 界面与交互流程
-├── Models.swift         # SwiftData 数据模型与输入校验
-├── Services.swift       # MapKit、定位与可替换的规划服务
-├── BYOK.swift           # Keychain 和 OpenAI 兼容客户端
+├── ContentView.swift          # 应用壳与导航编排
+├── Domain/                    # SwiftData 模型、规划 DTO 与校验
+├── Infrastructure/            # MapKit、定位、BYOK、OpenAI 与 Mock 服务
+├── ViewModels/                # 页面状态、用例与持久化编排
+├── Views/                     # SwiftUI 展示层与表单组件
 └── Localizable.xcstrings
-VoyaraTests/             # 数据模型、服务与 BYOK 单元测试
-VoyaraUITests/           # 启动、创建旅程和设置界面测试
+VoyaraTests/                   # 数据模型、服务与 ViewModel 测试
+VoyaraUITests/                 # 启动、创建旅程和设置界面测试
 ```
 
 ## License
