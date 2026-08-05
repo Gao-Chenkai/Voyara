@@ -9,6 +9,8 @@ import SwiftUI
 import SwiftData
 
 private struct VoyaraServicesKey: EnvironmentKey {
+    // A default keeps previews and isolated view tests usable without manually
+    // constructing the composition root.
     static let defaultValue = VoyaraServices()
 }
 
@@ -25,6 +27,8 @@ struct VoyaraApp: App {
     private let services: VoyaraServices
 
     init() {
+        // The app keeps SwiftData local. Tests/previews opt into an in-memory
+        // container through a launch argument or XCTest's process environment.
         let schema = Schema([Trip.self, ItineraryDay.self, ItineraryItem.self, HotelStay.self])
         let processInfo = ProcessInfo.processInfo
         let inMemory = processInfo.arguments.contains("-in-memory") || processInfo.environment["XCTestConfigurationFilePath"] != nil
@@ -40,6 +44,8 @@ struct VoyaraApp: App {
     }
 
     var body: some Scene {
+        // Services are injected once at the root so every child shares the same
+        // Keychain manager and test replacements can be supplied in previews.
         WindowGroup {
             ContentView()
                 .environment(\.voyaraServices, services)
